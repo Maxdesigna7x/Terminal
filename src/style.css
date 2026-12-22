@@ -1,0 +1,104 @@
+window.background { background: #141415; color: #eee; border-radius: 12px; }
+window.maximized { border-radius: 0; }
+window.background .titlebar { background: transparent; border: none; box-shadow: none; }
+
+.bar {
+    padding: 5px 10px;
+    background: #141415;
+    border-bottom: 1px solid #262628;
+}
+
+button {
+    background: transparent;
+    border: none;
+    border-radius: 7px;
+    box-shadow: none;
+    text-shadow: none;
+    color: #c8c8cc;
+    padding: 0;
+    min-height: 26px;
+    min-width: 26px;
+    transition: background-color 60ms, color 60ms;
+}
+button:hover { background: #2c2c2f; color: white; }
+
+.tabs { margin-left: 6px; }
+
+.tab-chip {
+    min-height: 26px;
+    min-width: 34px;
+    padding: 0 10px;
+    border-radius: 999px;
+    background: #232326;
+    border: 1px solid #2c2c30;
+    transition: background-color 100ms, border-color 100ms;
+}
+.tab-chip:hover {
+    background: #2c2c30;
+}
+.tab-chip.active {
+    padding: 0 6px 0 10px;
+    background: #27272a;
+    border-color: #3a3a40;
+}
+.tab-chip.running {
+    border-color: rgba(88, 166, 255, 0.55);
+}
+.tab-chip.password {
+    border-color: rgba(245, 176, 65, 0.65);
+}
+
+.tab-dot {
+    min-width: 7px;
+    min-height: 7px;
+    border-radius: 999px;
+    background: #f0f0f2;
+    transition: background-color 120ms;
+}
+.tab-chip.running .tab-dot {
+    background: #58a6ff;
+}
+.tab-chip.password .tab-dot {
+    background: #f5b041;
+}
+
+.tab-num {
+    font: 500 12px "Adwaita Mono", monospace;
+    color: #c8c8cc;
+    font-feature-settings: "tnum";
+}
+.tab-chip.active .tab-num {
+    color: #e8e8ec;
+}
+.tab-chip.running:not(.active) .tab-num {
+    color: #79b8ff;
+}
+.tab-chip.password:not(.active) .tab-num {
+    color: #f5b041;
+}
+
+.tab-proc {
+    font: 500 12px "Adwaita Mono", monospace;
+    color: #e2e2e6;
+    margin-left: 2px;
+    margin-right: 4px;
+}
+
+button.tab-close {
+    min-width: 18px;
+    min-height: 18px;
+    border-radius: 999px;
+    color: #a8a8b0;
+    background: transparent;
+    transition: background-color 80ms, color 80ms;
+}
+button.tab-close:hover {
+    background: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+}
+
+.term-wrap {
+    padding: 8px 10px 10px 12px;
+    background: #111112;
+}
+
