@@ -1,10 +1,10 @@
-window.background { background: #141415; color: #eee; border-radius: 12px; }
+window.background { background: #181818; color: #eee; border-radius: 12px; }
 window.maximized { border-radius: 0; }
 window.background .titlebar { background: transparent; border: none; box-shadow: none; }
 
 .bar {
     padding: 5px 10px;
-    background: #141415;
+    background: #181818;
     border-bottom: 1px solid #262628;
 }
 
@@ -99,6 +99,6 @@ button.tab-close:hover {
 
 .term-wrap {
     padding: 8px 10px 10px 12px;
-    background: #111112;
+    background: #181818;
 }
 

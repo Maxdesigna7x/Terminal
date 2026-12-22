@@ -105,7 +105,7 @@ impl Terminal {
 
     fn apply_theme(&self) {
         let fg = rgba(0xf0, 0xf0, 0xf0);
-        let bg = rgba(0x11, 0x11, 0x12);
+        let bg = rgba(0x18, 0x18, 0x18);
         let cursor = rgba(0xff, 0xff, 0xff);
         let palette = [
             rgba(0x28, 0x28, 0x2a), // black
