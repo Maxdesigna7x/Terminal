@@ -61,3 +61,14 @@ xdg-terminal-exec --dir="$HOME" -- bash
 ```
 
 Las aplicaciones que tienen una terminal propia configurada pueden requerir que elijas `term` en sus preferencias.
+
+## Pruebas y rendimiento
+
+```bash
+cargo test --locked
+cargo test --release --locked bench_poll_helpers -- --ignored --nocapture
+./tools/bench.sh --rounds 7 --csv bench_term.csv
+```
+
+- `cargo test --locked`: ejecuta los tests unitarios de argumentos CLI, navegación circular de pestañas, límites de zoom, CSS embebido e inspección de PTY/`/proc` (sin requerir sesión gráfica).
+- `./tools/bench.sh`: mide los helpers de sondeo `/proc`, el tiempo hasta el primer frame pintado (`term --bench` con min/mediana/promedio/p95), la memoria residente (`VmRSS` / `PSS`) y el throughput al imprimir 200,000 líneas.

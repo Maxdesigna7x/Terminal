@@ -92,8 +92,7 @@ impl App {
             .iter()
             .position(|t| t.id == self.active_id.get())
             .unwrap_or(0);
-        let len = tabs.len() as isize;
-        let next = ((cur as isize + step).rem_euclid(len)) as usize;
+        let next = next_tab_index(cur, tabs.len(), step);
         let next_id = tabs[next].id;
         drop(tabs);
         self.select_tab(next_id);
@@ -223,13 +222,12 @@ impl App {
                 .pty_fd()
                 .map(|fd| vte::inspect_pty_state(fd, shell_pid))
                 .unwrap_or((TabState::Idle, None));
-            if let Some(pid) = fg_pid.or(if shell_pid > 0 { Some(shell_pid) } else { None }) {
-                if let Some(comm) = vte::comm_of(pid) {
-                    if *tab.last_proc.borrow() != comm {
-                        tab.proc_label.set_text(&comm);
-                        *tab.last_proc.borrow_mut() = comm;
-                    }
-                }
+            if let Some(pid) = fg_pid.or((shell_pid > 0).then_some(shell_pid))
+                && let Some(comm) = vte::comm_of(pid)
+                && *tab.last_proc.borrow() != comm
+            {
+                tab.proc_label.set_text(&comm);
+                *tab.last_proc.borrow_mut() = comm;
             }
             if tab.state.replace(next_state) != next_state {
                 tab.chip.remove_css_class("running");
@@ -431,18 +429,33 @@ fn build(initial_dir: Option<PathBuf>, command: &[std::ffi::OsString]) -> Rc<App
     app
 }
 
-fn main() {
-    let t = Instant::now();
+#[derive(Debug, PartialEq, Eq)]
+struct LaunchArgs {
+    bench: bool,
+    initial_dir: Option<PathBuf>,
+    command: Vec<std::ffi::OsString>,
+}
+
+fn next_tab_index(cur: usize, len: usize, step: isize) -> usize {
+    if len == 0 {
+        return 0;
+    }
+    ((cur as isize + step).rem_euclid(len as isize)) as usize
+}
+
+fn parse_args<I>(args: I) -> Result<LaunchArgs, &'static str>
+where
+    I: IntoIterator<Item = std::ffi::OsString>,
+{
     let mut bench = false;
     let mut initial_dir: Option<PathBuf> = None;
     let mut command = Vec::new();
-    let mut args = std::env::args_os().skip(1);
+    let mut args = args.into_iter();
     while let Some(arg) = args.next() {
         if arg == "-e" || arg == "--" || arg == "--execute" {
             command.extend(args);
             if command.is_empty() && arg != "--" {
-                eprintln!("term: falta el comando");
-                std::process::exit(2);
+                return Err("term: falta el comando");
             }
             break;
         } else if arg == "--bench" {
@@ -463,6 +476,26 @@ fn main() {
             }
         }
     }
+    Ok(LaunchArgs {
+        bench,
+        initial_dir,
+        command,
+    })
+}
+
+fn main() {
+    let t = Instant::now();
+    let LaunchArgs {
+        bench,
+        initial_dir,
+        command,
+    } = match parse_args(std::env::args_os().skip(1)) {
+        Ok(parsed) => parsed,
+        Err(msg) => {
+            eprintln!("{msg}");
+            std::process::exit(2);
+        }
+    };
 
     // SAFETY: called before GTK or any threads are initialized.
     if std::env::var_os("GSK_RENDERER").is_none() {
@@ -498,4 +531,63 @@ fn main() {
 
     app.win.present();
     app.loop_.run();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::ffi::OsString;
+
+    fn os(items: &[&str]) -> Vec<OsString> {
+        items.iter().map(OsString::from).collect()
+    }
+
+    #[test]
+    fn parse_args_handles_working_directory_and_execute() {
+        let parsed = parse_args(os(&[
+            "--working-directory=/tmp",
+            "-e",
+            "bash",
+            "-c",
+            "echo hola mundo",
+        ]))
+        .expect("valid args");
+        assert!(!parsed.bench);
+        assert_eq!(parsed.initial_dir, Some(PathBuf::from("/tmp")));
+        assert_eq!(parsed.command, os(&["bash", "-c", "echo hola mundo"]));
+    }
+
+    #[test]
+    fn parse_args_handles_short_dir_bench_and_double_dash() {
+        let parsed = parse_args(os(&["--bench", "-d", "/var/tmp", "--", "top", "-d", "1"]))
+            .expect("valid args");
+        assert!(parsed.bench);
+        assert_eq!(parsed.initial_dir, Some(PathBuf::from("/var/tmp")));
+        assert_eq!(parsed.command, os(&["top", "-d", "1"]));
+    }
+
+    #[test]
+    fn parse_args_rejects_empty_execute_flag() {
+        assert!(parse_args(os(&["-e"])).is_err());
+        assert!(parse_args(os(&["--execute"])).is_err());
+        let ok = parse_args(os(&["--"])).expect("bare -- is allowed");
+        assert!(ok.command.is_empty());
+    }
+
+    #[test]
+    fn next_tab_index_wraps_in_both_directions() {
+        assert_eq!(next_tab_index(0, 3, 1), 1);
+        assert_eq!(next_tab_index(2, 3, 1), 0);
+        assert_eq!(next_tab_index(0, 3, -1), 2);
+        assert_eq!(next_tab_index(0, 0, 1), 0);
+    }
+
+    #[test]
+    fn embedded_css_is_non_empty_and_balanced() {
+        let css = include_str!("style.css");
+        assert!(!css.trim().is_empty());
+        let opens = css.chars().filter(|&c| c == '{').count();
+        let closes = css.chars().filter(|&c| c == '}').count();
+        assert_eq!(opens, closes, "CSS braces must be balanced");
+    }
 }

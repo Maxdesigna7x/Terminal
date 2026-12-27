@@ -218,11 +218,7 @@ impl Terminal {
     pub fn zoom_by(&self, delta: f64) {
         unsafe {
             let cur = vte_terminal_get_font_scale(self.raw());
-            let next = if delta == 0.0 {
-                1.0
-            } else {
-                (cur + delta).clamp(0.6, 2.5)
-            };
+            let next = clamp_font_scale(cur, delta);
             vte_terminal_set_font_scale(self.raw(), next);
         }
     }
@@ -317,6 +313,83 @@ pub fn cwd_of(pid: i32) -> Option<std::path::PathBuf> {
     Some(std::path::PathBuf::from(s))
 }
 
+pub(crate) fn clamp_font_scale(cur: f64, delta: f64) -> f64 {
+    if delta == 0.0 {
+        1.0
+    } else {
+        (cur + delta).clamp(0.6, 2.5)
+    }
+}
+
 // Keep gdk imported cleanly in case needed later
 #[allow(dead_code)]
 fn _gdk_anchor(_: &gdk::Display) {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Instant;
+
+    #[test]
+    fn rgba_normalizes_channels_with_opaque_alpha() {
+        let c = rgba(0xff, 0x00, 0x80);
+        assert!((c.red - 1.0).abs() < 1e-6);
+        assert!((c.green - 0.0).abs() < 1e-6);
+        assert!((c.blue - (128.0 / 255.0)).abs() < 1e-6);
+        assert!((c.alpha - 1.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn clamp_font_scale_resets_and_enforces_bounds() {
+        assert_eq!(clamp_font_scale(1.4, 0.0), 1.0);
+        assert!((clamp_font_scale(1.0, 0.1) - 1.1).abs() < 1e-9);
+        assert_eq!(clamp_font_scale(0.6, -0.5), 0.6);
+        assert_eq!(clamp_font_scale(2.5, 0.5), 2.5);
+    }
+
+    #[test]
+    fn inspect_pty_state_handles_invalid_inputs_safely() {
+        assert_eq!(inspect_pty_state(-1, 100), (TabState::Idle, None));
+        assert_eq!(inspect_pty_state(0, -1), (TabState::Idle, None));
+        assert_eq!(inspect_pty_state(0, 0), (TabState::Idle, None));
+    }
+
+    #[test]
+    fn comm_and_cwd_of_current_process_succeed_and_reject_invalid_pids() {
+        let self_pid = std::process::id() as i32;
+        let comm = comm_of(self_pid).expect("current process has /proc/pid/comm");
+        assert!(!comm.is_empty());
+        assert!(comm.chars().count() <= 14);
+
+        let cwd = cwd_of(self_pid).expect("current process has /proc/pid/cwd");
+        assert_eq!(cwd, std::env::current_dir().expect("current_dir"));
+
+        assert_eq!(comm_of(-1), None);
+        assert_eq!(comm_of(0), None);
+        assert_eq!(cwd_of(-1), None);
+        assert_eq!(cwd_of(0), None);
+    }
+
+    /// Headless micro-benchmark of the 250 ms PTY poll helpers (`comm_of` + `cwd_of`).
+    #[test]
+    #[ignore]
+    fn bench_poll_helpers() {
+        let pid = std::process::id() as i32;
+        let iters = 2_000u32;
+
+        let t0 = Instant::now();
+        for _ in 0..iters {
+            let _ = std::hint::black_box(comm_of(pid));
+        }
+        let comm_us = t0.elapsed().as_secs_f64() * 1e6 / f64::from(iters);
+
+        let t0 = Instant::now();
+        for _ in 0..iters {
+            let _ = std::hint::black_box(cwd_of(pid));
+        }
+        let cwd_us = t0.elapsed().as_secs_f64() * 1e6 / f64::from(iters);
+
+        println!("comm_of(self) avg ({iters} iters): {comm_us:.2} us");
+        println!("cwd_of(self)  avg ({iters} iters): {cwd_us:.2} us");
+    }
+}
