@@ -33,3 +33,31 @@ sudo pacman -S gtk4 vte4 rust
 ```
 
 Instala el binario en `~/.local/bin/term`, el icono SVG y el lanzador `term.desktop`.
+
+## Ejecutar comandos desde otras aplicaciones
+
+Usa `-e`, `--execute` o `--` para indicar el programa que debe abrirse en la primera pestaña. Coloca las opciones de Terminal antes del programa. Los argumentos siguientes se pasan directamente al proceso, incluidos los que contienen espacios.
+
+```bash
+term -e top
+term --working-directory="$HOME" --execute bash
+term -d /tmp -- bash -c 'pwd && exec bash'
+```
+
+La pestaña se cierra al terminar el proceso. Para usar tuberías, redirecciones u operadores como `&&`, invoca explícitamente un intérprete como `bash -c`. Al abrir `term` sin comando o crear otra pestaña con `Ctrl+T`, se inicia el intérprete habitual de `$SHELL`.
+
+## Usar Terminal como predeterminada en GNOME
+
+El instalador registra en `term.desktop` las opciones para ejecutar comandos (`X-TerminalArgExec=-e`) y elegir el directorio inicial (`X-TerminalArgDir=--working-directory=`). La elección de terminal predeterminada se configura por separado para cada usuario.
+
+1. Comprueba que `~/.local/bin` esté en el `PATH` de la sesión gráfica. En Arch Linux, instala el lanzador con `sudo pacman -S xdg-terminal-exec` si aún no está disponible.
+2. Pon `term.desktop` en la primera línea de `~/.config/xdg-terminals.list` y `~/.config/gnome-xdg-terminals.list`. Crea los archivos si faltan y conserva las demás entradas debajo.
+3. Para aplicaciones que consultan `$TERMINAL`, guarda la línea `TERMINAL=term` en `~/.config/environment.d/80-term.conf`. Crea el directorio si hace falta y vuelve a iniciar sesión.
+
+Comprueba la selección con `xdg-terminal-exec --print-id`. Debería mostrar `term.desktop`. Para probar la ejecución, abre una shell en tu carpeta personal con este comando.
+
+```bash
+xdg-terminal-exec --dir="$HOME" -- bash
+```
+
+Las aplicaciones que tienen una terminal propia configurada pueden requerir que elijas `term` en sus preferencias.

@@ -28,6 +28,8 @@ Comment=Terminal ultrarrápida con pestañas de estado y atajos Ctrl+C / Ctrl+V 
 Exec="$bin"
 Icon=term
 Terminal=false
+X-TerminalArgExec=-e
+X-TerminalArgDir=--working-directory=
 Categories=System;TerminalEmulator;
 Keywords=terminal;consola;shell;term;
 StartupWMClass=term

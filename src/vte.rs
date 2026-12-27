@@ -1,5 +1,5 @@
-use gtk4::{self as gtk, gdk, glib, pango};
 use glib::translate::{FromGlibPtrNone, ToGlibPtr};
+use gtk4::{self as gtk, gdk, glib, pango};
 use std::ffi::{CStr, CString, c_char, c_double, c_int, c_long, c_void};
 use std::path::Path;
 
@@ -33,7 +33,10 @@ unsafe extern "C" {
     fn vte_terminal_feed_child(terminal: *mut c_void, text: *const c_char, length: isize);
     fn vte_terminal_copy_clipboard_format(terminal: *mut c_void, format: c_int);
     fn vte_terminal_paste_clipboard(terminal: *mut c_void);
-    fn vte_terminal_set_font(terminal: *mut c_void, font_desc: *const pango::ffi::PangoFontDescription);
+    fn vte_terminal_set_font(
+        terminal: *mut c_void,
+        font_desc: *const pango::ffi::PangoFontDescription,
+    );
     fn vte_terminal_set_font_scale(terminal: *mut c_void, scale: c_double);
     fn vte_terminal_get_font_scale(terminal: *mut c_void) -> c_double;
     fn vte_terminal_set_audible_bell(terminal: *mut c_void, is_audible: c_int);
@@ -139,10 +142,25 @@ impl Terminal {
         }
     }
 
-    pub fn spawn(&self, cwd: Option<&Path>, on_pid: impl FnOnce(i32) + 'static) {
-        let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/bash".to_string());
-        let shell_c = CString::new(shell).unwrap_or_else(|_| CString::new("/bin/bash").unwrap());
-        let argv = [shell_c.as_ptr(), std::ptr::null()];
+    pub fn spawn(
+        &self,
+        cwd: Option<&Path>,
+        command: &[std::ffi::OsString],
+        on_pid: impl FnOnce(i32) + 'static,
+    ) {
+        use std::os::unix::ffi::OsStrExt;
+        let fallback = [std::env::var_os("SHELL").unwrap_or_else(|| "/bin/bash".into())];
+        let args = if command.is_empty() {
+            &fallback[..]
+        } else {
+            command
+        };
+        let strings: Vec<_> = args
+            .iter()
+            .map(|s| CString::new(s.as_bytes()).expect("invalid argument"))
+            .collect();
+        let mut argv: Vec<_> = strings.iter().map(|s| s.as_ptr()).collect();
+        argv.push(std::ptr::null());
         let cwd_c = cwd
             .and_then(|p| p.to_str())
             .and_then(|s| CString::new(s).ok());
@@ -282,12 +300,20 @@ pub fn cwd_of(pid: i32) -> Option<std::path::PathBuf> {
     }
     let path = CString::new(format!("/proc/{pid}/cwd")).ok()?;
     let mut buf = [0u8; 4096];
-    let n = unsafe { libc::readlink(path.as_ptr(), buf.as_mut_ptr() as *mut c_char, buf.len() - 1) };
+    let n = unsafe {
+        libc::readlink(
+            path.as_ptr(),
+            buf.as_mut_ptr() as *mut c_char,
+            buf.len() - 1,
+        )
+    };
     if n <= 0 {
         return None;
     }
     buf[n as usize] = 0;
-    let s = unsafe { CStr::from_ptr(buf.as_ptr() as *const c_char) }.to_str().ok()?;
+    let s = unsafe { CStr::from_ptr(buf.as_ptr() as *const c_char) }
+        .to_str()
+        .ok()?;
     Some(std::path::PathBuf::from(s))
 }
 

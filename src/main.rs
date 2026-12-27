@@ -99,7 +99,7 @@ impl App {
         self.select_tab(next_id);
     }
 
-    fn add_tab(self: &Rc<Self>, cwd: Option<PathBuf>) {
+    fn add_tab(self: &Rc<Self>, cwd: Option<PathBuf>, command: &[std::ffi::OsString]) {
         let id = self.next_id.get();
         self.next_id.set(id + 1);
 
@@ -160,7 +160,7 @@ impl App {
 
         let shell_pid = Rc::new(Cell::new(-1));
         let pid_slot = shell_pid.clone();
-        term.spawn(cwd.as_deref(), move |pid| {
+        term.spawn(cwd.as_deref(), command, move |pid| {
             pid_slot.set(pid);
         });
 
@@ -250,7 +250,7 @@ impl App {
     }
 }
 
-fn build(initial_dir: Option<PathBuf>) -> Rc<App> {
+fn build(initial_dir: Option<PathBuf>, command: &[std::ffi::OsString]) -> Rc<App> {
     let win = gtk::Window::builder()
         .title("Terminal")
         .default_width(820)
@@ -325,7 +325,7 @@ fn build(initial_dir: Option<PathBuf>) -> Rc<App> {
     let a = app.clone();
     add_btn.connect_clicked(move |_| {
         let cwd = a.current_cwd();
-        a.add_tab(cwd);
+        a.add_tab(cwd, &[]);
     });
 
     // Capture-phase shortcuts so Ctrl+C / Ctrl+V / Ctrl+Q override VTE defaults cleanly.
@@ -360,7 +360,7 @@ fn build(initial_dir: Option<PathBuf>) -> Rc<App> {
                 }
                 K::t | K::T => {
                     let cwd = a.current_cwd();
-                    a.add_tab(cwd);
+                    a.add_tab(cwd, &[]);
                     return glib::Propagation::Stop;
                 }
                 K::w | K::W => {
@@ -424,7 +424,10 @@ fn build(initial_dir: Option<PathBuf>) -> Rc<App> {
         glib::ControlFlow::Continue
     });
 
-    app.add_tab(initial_dir.or_else(|| std::env::current_dir().ok()));
+    app.add_tab(
+        initial_dir.or_else(|| std::env::current_dir().ok()),
+        command,
+    );
     app
 }
 
@@ -432,15 +435,26 @@ fn main() {
     let t = Instant::now();
     let mut bench = false;
     let mut initial_dir: Option<PathBuf> = None;
+    let mut command = Vec::new();
     let mut args = std::env::args_os().skip(1);
     while let Some(arg) = args.next() {
-        if arg == "--bench" {
+        if arg == "-e" || arg == "--" || arg == "--execute" {
+            command.extend(args);
+            if command.is_empty() && arg != "--" {
+                eprintln!("term: falta el comando");
+                std::process::exit(2);
+            }
+            break;
+        } else if arg == "--bench" {
             bench = true;
         } else if arg == "--working-directory" || arg == "-d" {
             if let Some(dir) = args.next() {
                 initial_dir = Some(PathBuf::from(dir));
             }
-        } else if let Some(s) = arg.to_str().and_then(|s| s.strip_prefix("--working-directory=")) {
+        } else if let Some(s) = arg
+            .to_str()
+            .and_then(|s| s.strip_prefix("--working-directory="))
+        {
             initial_dir = Some(PathBuf::from(s));
         } else if initial_dir.is_none() {
             let p = PathBuf::from(&arg);
@@ -466,7 +480,7 @@ fn main() {
         gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
     );
 
-    let app = build(initial_dir);
+    let app = build(initial_dir, &command);
     if bench {
         let a = app.clone();
         app.win.connect_realize(move |w| {
