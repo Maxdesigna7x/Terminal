@@ -1,5 +1,8 @@
 # Terminal
 
+> [!IMPORTANT]
+> Esta versión ya no recibe mantenimiento. Las correcciones y mejoras se publican en **[Terminal Zero](https://github.com/Maxdesigna7x/Terminal-Zero)**. Si vas a instalar la aplicación, usa esa versión.
+
 Terminal ultrarrápida y minimalista para Linux escrita en **Rust + GTK4 puro + VTE4** (`libvte-2.91-gtk4`), sin `libadwaita`, sin carga del catálogo de iconos del sistema y con `GSK_RENDERER=cairo` por defecto (~80 ms hasta el primer frame pintado).
 
 ## Características
